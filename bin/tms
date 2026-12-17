@@ -2,7 +2,7 @@
 # tms [folder]: jump to a project's tmux session, creating it if needed.
 #
 #   no argument: fuzzy-pick from open sessions (●), zoxide's frequent folders
-#   and ~/projects (+ /opt/archminimal on archminimal). One session per project, named after its folder; direnv
+#   and ~/projects (+ /opt/archminimal and ~/.local/src on archminimal). One session per project, named after its folder; direnv
 #   loads the project's .envrc as soon as the shell starts there.
 #   Inside tmux it switches the client; outside it attaches.
 #
@@ -12,6 +12,8 @@ set -euo pipefail
 projects=("${TMS_PROJECTS:-$HOME/projects}")
 # archminimal keeps its repos outside home (archminimal-setup ADR-0007)
 [[ -z ${TMS_PROJECTS:-} && -d /opt/archminimal ]] && projects+=(/opt/archminimal)
+# and zsh, tmux, nvim in ~/.local/src on Linux (archminimal-setup ADR-0014)
+[[ -z ${TMS_PROJECTS:-} && -d $HOME/.local/src ]] && projects+=("$HOME/.local/src")
 
 session_name() { basename "$1" | tr '.: ' '___'; }
 
