@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- `tms` also lists `~/.local/src`, where zsh, tmux and nvim live on Linux (archminimal-setup ADR-0014)
 - Plugins live in `/opt/archminimal/plugins/tmux` (`$ARCHMINIMAL_PLUGINS/tmux`), outside home; machines without `/opt/archminimal` keep `~/.local/share/tmux/plugins`
 
 ### Added
