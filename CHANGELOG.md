@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- Saved sessions keep program names, not their arguments (passwords ended up on disk), and only you can read them. After a reboot `nvim` opens empty, and `uv run`, `go run` and `ssh` with options leave a shell in their folder (ADR 0008)
 - `tms` also lists `~/.local/src`, where zsh, tmux and nvim live on Linux (archminimal-setup ADR-0014)
 - Plugins live in `/opt/archminimal/plugins/tmux` (`$ARCHMINIMAL_PLUGINS/tmux`), outside home; machines without `/opt/archminimal` keep `~/.local/share/tmux/plugins`
 
