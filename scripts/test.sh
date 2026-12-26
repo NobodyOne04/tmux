@@ -52,6 +52,11 @@ is 'one project inside another' "$(tms "$tmp/w/app")" w_app
 mkdir -p "$tmp/v/lib/v_lib"; tmux new-session -d -s v_lib -c "$tmp/v/lib/v_lib"
 is "not the inner project's session" "$(tms "$tmp/v/lib")" lib
 
+# tmux runs #(…) in new-session's values: a folder's name must stay a name
+evil="$tmp/#(touch pwned)"; mkdir "$evil"; name=$(tms "$evil"); sleep 0.5
+is 'no command from a folder name' "$(find "$tmp" "$repo" "$HOME" -maxdepth 1 -name pwned 2>/dev/null)" ''
+is 'folder with a #'       "$name|$(tmux display-message -p -t "=$name:" '#{session_path}')" "_(touch_pwned)|$evil"
+
 # names with spaces are listed whole, scratch is hidden
 tmux new-session -d -s demo; tmux new-session -d -s 'demo team'; tmux new-session -d -s scratch
 list=$(tms --list | grep '^●' | cut -f2 | sort)

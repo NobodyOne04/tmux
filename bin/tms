@@ -23,10 +23,10 @@ names() {
   while [[ -n $path && $path != / ]]; do
     name=${path##*/}${name:+_$name}
     path=${path%/*}
-    tr '.: ' '___' <<<"$name"
+    tr '.: #' '____' <<<"$name"
   done | grep -vx scratch   # scratch is the popup's session
   sum=$(cksum <<<"$1")
-  tr '.: ' '___' <<<"${1##*/}_${sum%% *}"
+  tr '.: #' '____' <<<"${1##*/}_${sum%% *}"
 }
 
 # owns <session> <folder>: is this open session that folder's project? The folder is kept in a file, not
@@ -90,7 +90,7 @@ if [[ -z $name ]]; then
   done <<<"$all"
   if [[ -z $name ]]; then
     name=${free:?no free session name for this folder}
-    tmux new-session -d -s "$name" -c "$dir"
+    tmux new-session -d -s "$name" -c "${dir//\#/##}"   # ##: tmux would run #(…) in a folder's name
   fi
   mkdir -p "$state" && printf '%s\n' "$dir" > "$(record "$name")"
 fi
