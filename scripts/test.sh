@@ -4,7 +4,8 @@ set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 real=$(command -v tmux)
-tmp=$(cd "$(mktemp -d)" && pwd -P)
+tmp=$(mktemp -d)   # on its own line: if it fails, stop here, before the rm -rf below has a path
+tmp=$(cd "$tmp" && pwd -P)
 sock=tms-test-$$
 trap '"$real" -L "$sock" kill-server 2>/dev/null || true; rm -rf "$tmp"' EXIT
 unset TMUX TMUX_PANE
