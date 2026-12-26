@@ -12,6 +12,12 @@
 - CI runs `make check` on every PR, in an Arch container (current tmux; Ubuntu's 3.4 can't load the config)
 
 ### Fixed
+- `tms`: Ctrl-X kills the selected session (it did nothing), and does nothing on a folder
+- `tms`: two folders with the same name get their own sessions (`shared`, `two_shared`) instead of sharing the first one's
+- `tms`: session names with spaces are listed whole, and a folder with `#` in its name opens (tmux read `#(…)` as a command)
+- Status bar: the branch shows in folders with an apostrophe, and a folder's name can't run as a command
+- Reloading the config no longer adds the terminal features again each time
+- `make test`: regression tests for the above, part of `make check`
 - `tms` also lists the repos in `/opt/archminimal` on archminimal machines, as archminimal-setup ADR-0007 says (Codex audit)
 - Plugins (resurrect, continuum, extrakto) were never installed or loaded: tpm reads the plugin list from
   the text of `tmux.conf` and couldn't follow `source-file -F`. The list now lives in `tmux.conf`, and missing

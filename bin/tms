@@ -2,7 +2,8 @@
 # tms [folder]: jump to a project's tmux session, creating it if needed.
 #
 #   no argument: fuzzy-pick from open sessions (●), zoxide's frequent folders
-#   and ~/projects (+ /opt/archminimal and ~/.local/src on archminimal). One session per project, named after its folder; direnv
+#   and ~/projects (+ /opt/archminimal and ~/.local/src on archminimal). One session per project, named after its folder
+#   (plus its parent's name when another project already has that one); direnv
 #   loads the project's .envrc as soon as the shell starts there.
 #   Inside tmux it switches the client; outside it attaches.
 #
@@ -15,12 +16,37 @@ projects=("${TMS_PROJECTS:-$HOME/projects}")
 # and zsh, tmux, nvim in ~/.local/src on Linux (archminimal-setup ADR-0014)
 [[ -z ${TMS_PROJECTS:-} && -d $HOME/.local/src ]] && projects+=("$HOME/.local/src")
 
-session_name() { basename "$1" | tr '.: ' '___'; }
+# names <folder>: the session names it may have, best first: app, work_app, home_work_app…
+# and last one no other folder shares (a.b, a_b and "a b" side by side): app_<checksum of its path>
+names() {
+  local path=$1 name= sum
+  while [[ -n $path && $path != / ]]; do
+    name=${path##*/}${name:+_$name}
+    path=${path%/*}
+    tr '.: #' '____' <<<"$name"
+  done | grep -vx scratch   # scratch is the popup's session
+  sum=$(cksum <<<"$1")
+  tr '.: #' '____' <<<"${1##*/}_${sum%% *}"
+}
+
+# owns <session> <folder>: is this open session that folder's project? The folder is kept in a file, not
+# in tmux: resurrect restores a session in whatever folder its pane was in, without its options.
+# shortcut: a session made by hand under a killed project's name counts as that project; fix if it bites
+state=${XDG_STATE_HOME:-$HOME/.local/state}/tms
+record() { echo "$state/$(cksum <<<"$(tmux display-message -p '#{socket_path}') $1" | tr ' ' _)"; }   # per server; App and app differ
+owns() {
+  local folder file; file=$(record "$1")
+  if [[ -f $file ]]; then folder=$(<"$file")
+  else folder=$(tmux display-message -p -t "=$1:" '#{session_path}'); fi   # not made by tms
+  folder=$(CDPATH='' cd -- "$folder" 2>/dev/null && pwd -P) && [[ $folder == "$2" ]]
+}
+
+exists() { tmux has-session -t "=$1" 2>/dev/null; }
 
 candidates() {
   # open sessions first, marked; then folders, without duplicates
-  tmux list-sessions -F '#{session_activity} #{session_name}' 2>/dev/null |
-    sort -rn | awk '$2 != "scratch" { print "●\t" $2 }' || true   # no server yet: no sessions
+  tmux list-sessions -F $'#{session_activity}\t#{session_name}' 2>/dev/null |
+    sort -rn | awk -F '\t' '$2 != "scratch" { print "●\t" $2 }' || true   # no server yet: no sessions
   {
     if command -v zoxide >/dev/null; then zoxide query -l 2>/dev/null | head -n 40 || true; fi
     # a missing root makes find fail: the other roots still count (pipefail)
@@ -34,16 +60,15 @@ pick() {
     --prompt='session › ' --pointer='▍' \
     --header='enter: open · ctrl-x: kill session' \
     --color='hl:#00e5ff,hl+:#00e5ff,pointer:#00e5ff,prompt:#00e5ff,header:#4a4c54,bg+:#1d3a45' \
-    --preview='e={2}; if [[ {1} == ● ]]; then tmux capture-pane -ep -t "=$e:" 2>/dev/null; else d=${e/#\~/$HOME}; eza --tree --level=1 --icons=always --color=always "$d" 2>/dev/null || ls "$d"; fi' \
+    --preview='e={s2}; if [[ {1} == ● ]]; then tmux capture-pane -ep -t "=$e:" 2>/dev/null; else d=${e/#\~/$HOME}; eza --tree --level=1 --icons=always --color=always "$d" 2>/dev/null || ls "$d"; fi' \
     --preview-window='right,55%,border-left' \
-    --bind='ctrl-x:execute-silent(tmux kill-session -t "={2}")+reload('"$0"' --list)'
+    --bind='ctrl-x:execute-silent([ {1} = ● ] && tmux kill-session -t "="{s2})+reload('"$0"' --list)'
 }
 
 [[ ${1:-} == --list ]] && { candidates; exit 0; }
 
 if [[ $# -ge 1 ]]; then
-  dir=$(cd "$1" && pwd)
-  name=$(session_name "$dir")
+  dir=$1 name=
 else
   choice=$(pick) || exit 0
   [[ -n $choice ]] || exit 0
@@ -52,13 +77,22 @@ else
   if [[ $marker == ● ]]; then
     name=$item dir=''
   else
-    dir=${item/#\~/$HOME}
-    name=$(session_name "$dir")
+    dir=${item/#\~/$HOME} name=
   fi
 fi
 
-if ! tmux has-session -t "=$name" 2>/dev/null; then
-  tmux new-session -d -s "$name" -c "$dir"
+if [[ -z $name ]]; then
+  dir=$(CDPATH='' cd -- "$dir" && pwd -P)   # one project, whatever symlink it was reached by
+  all=$(names "$dir") free=
+  while IFS= read -r n; do
+    if ! exists "$n"; then free=${free:-$n}
+    elif owns "$n" "$dir"; then name=$n; break; fi
+  done <<<"$all"
+  if [[ -z $name ]]; then
+    name=${free:?no free session name for this folder}
+    tmux new-session -d -s "$name" -c "${dir//\#/##}"   # ##: tmux would run #(…) in a folder's name
+  fi
+  mkdir -p "$state" && printf '%s\n' "$dir" > "$(record "$name")"
 fi
 
 if [[ -n ${TMUX:-} ]]; then
