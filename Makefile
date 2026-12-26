@@ -5,7 +5,7 @@ SHELL   := /bin/bash
 # same place as conf/plugins.conf picks (archminimal-setup ADR-0010)
 PLUGINS := $(if $(wildcard /opt/archminimal),$(or $(ARCHMINIMAL_PLUGINS),/opt/archminimal/plugins)/tmux,$(HOME)/.local/share/tmux/plugins)
 
-.PHONY: help install deps link unlink status check reload update clean
+.PHONY: help install deps link unlink status test check reload update clean
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ {printf "  \033[36m%-8s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -31,8 +31,11 @@ status: ## Show the links and the tmux version
 	@./scripts/link.sh status
 	@echo "  $$(tmux -V)"
 
-check: ## Load the config in a throwaway tmux server; fail on any error
-	@bash -n bin/tms && bash -n scripts/link.sh
+test: ## Regression tests for tms and the config, on a throwaway server
+	@bash scripts/test.sh
+
+check: test ## Tests, then load the config in a throwaway tmux server; fail on any error
+	@bash -n bin/tms && bash -n scripts/link.sh && bash -n scripts/test.sh
 	@sock=tmux-check-$$$$; \
 	out=$$(TMUX_CONFIG_CHECK=1 tmux -L $$sock -f /dev/null new-session -d \; source-file "$(CURDIR)/tmux.conf" 2>&1); rc=$$?; \
 	tmux -L $$sock kill-server 2>/dev/null; \

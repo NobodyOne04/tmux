@@ -82,7 +82,8 @@ on macOS, Wayland and over ssh alike.
 
 - Lists open sessions (`●`, most recent first), then zoxide's frequent folders, then `~/projects/*` and, when they exist, `/opt/archminimal/*` and `~/.local/src/*` (archminimal); the preview
   shows a session's screen or a folder's files.
-- Picking a folder opens (or creates) a session named after it, starting in that folder, so direnv activates the
+- Picking a folder opens (or creates) a session named after it (`two_shared` if another project already has
+  `shared`), starting in that folder, so direnv activates the
   project's `.env` and venv right away.
 - `tms ~/some/dir` skips the picker. `TMS_PROJECTS=~/work tms` uses that folder instead of both.
 
@@ -96,6 +97,7 @@ conf/theme.conf      status bar, borders, popups, menus
 conf/plugins.conf    tpm, resurrect, continuum, extrakto (missing ones installed on every start)
 bin/tms              the session picker
 scripts/link.sh      link / unlink / status
+scripts/test.sh      regression tests
 ```
 
 ## Makefile
@@ -105,7 +107,8 @@ scripts/link.sh      link / unlink / status
 | `make install` | `deps` + `link` + `update` |
 | `make deps` | tmux, fzf, zoxide, lazygit, btop, eza, python3 (brew or pacman) |
 | `make link` / `unlink` / `status` | manage `~/.config/tmux` and `~/.local/bin/tms` |
-| `make check` | load the config in a throwaway tmux server and fail on any error (CI runs it on every PR) |
+| `make test` | regression tests for `tms` and the config, on a throwaway server |
+| `make check` | `test`, then load the config in a throwaway tmux server and fail on any error (CI runs it on every PR) |
 | `make reload` | reload the config in the running tmux |
 | `make update` | install missing plugins, update all |
 | `make clean` | delete the downloaded plugins (re-installed on next start) |

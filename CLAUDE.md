@@ -4,7 +4,8 @@ My tmux config (Mac + Arch) and `tms`, the project session picker. `~/.config/tm
 so the checked-out branch is the config the next tmux server loads. Keys and features: `README.md`.
 
 ## Commands
-- `make check`: `bash -n` on the scripts, then loads the config in a throwaway server (`-L`); fails on any
+- `make test`: `scripts/test.sh`, tms and config regression tests on a throwaway server (the Ctrl-X ones need fzf).
+- `make check`: `make test`, `bash -n` on the scripts, then loads the config in a throwaway server (`-L`); fails on any
   output. Skips `conf/plugins.conf` (no network), so it can't catch plugin problems.
 - Full test, plugins included (uses the real plugin dir):
   `tmux -L test -f /dev/null new-session -d \; source-file "$PWD/tmux.conf"; tmux -L test list-keys | grep -E 'resurrect|extrakto'; tmux -L test kill-server`
