@@ -9,7 +9,7 @@ Linux and macOS.
   which is which (needs smart-splits.nvim, which the nvim repo has).
 - **A session per project:** Alt-s, pick a project, you're in it; direnv loads its environment.
 - **Popups:** lazygit, a scratch shell that keeps running, btop, a menu of every action.
-- **Sessions survive reboots** (resurrect + continuum): windows, panes, folders and programs come back
+- **Sessions survive reboots** (resurrect + continuum): windows, panes and folders come back, and some programs
   (not the text that was on screen: that would put printed secrets on disk).
 
 ## Install
@@ -23,7 +23,8 @@ tmux             # or: tms   (pick a project straight from the shell)
 `make link` moves an existing `~/.tmux.conf` to `~/.tmux.conf.bak-<date>`: tmux reads that file *instead of*
 `~/.config/tmux/tmux.conf`. `make unlink` restores it. Plugins live in
 `/opt/archminimal/plugins/tmux` (outside home; `~/.local/share/tmux/plugins` without
-`/opt/archminimal`), never in this repo. Saved sessions stay in `~/.local/share/tmux/resurrect`.
+`/opt/archminimal`), never in this repo. Saved sessions stay in `~/.local/share/tmux/resurrect`, readable
+by you only.
 
 macOS (Ghostty): Alt is the **left** Option key (`macos-option-as-alt = left`).
 
@@ -98,6 +99,7 @@ conf/plugins.conf    tpm, resurrect, continuum, extrakto (missing ones installed
 bin/tms              the session picker
 scripts/link.sh      link / unlink / status
 scripts/test.sh      regression tests
+scripts/save-*.sh    save sessions without the programs' arguments (ADR 0008)
 ```
 
 ## Makefile

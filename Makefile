@@ -35,7 +35,7 @@ test: ## Regression tests for tms and the config, on a throwaway server
 	@bash scripts/test.sh
 
 check: test ## Tests, then load the config in a throwaway tmux server; fail on any error
-	@bash -n bin/tms && bash -n scripts/link.sh && bash -n scripts/test.sh
+	@bash -n bin/tms && bash -n scripts/link.sh && bash -n scripts/test.sh && bash -n scripts/save-sessions.sh && sh -n scripts/save-command.sh
 	@sock=tmux-check-$$$$; \
 	out=$$(TMUX_CONFIG_CHECK=1 tmux -L $$sock -f /dev/null new-session -d \; source-file "$(CURDIR)/tmux.conf" 2>&1); rc=$$?; \
 	tmux -L $$sock kill-server 2>/dev/null; \

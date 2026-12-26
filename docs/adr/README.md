@@ -11,3 +11,4 @@ Decisions behind this config. Format and statuses: [0001](0001-record-decisions-
 | [0005](0005-tms-session-per-project.adr) | A session per project, picked with tms | Accepted |
 | [0006](0006-archminimal-look.adr) | Look: the archminimal palette, status bar on top | Accepted |
 | [0007](0007-make-check-in-arch-ci.adr) | Test with make check in a throwaway server; CI in an Arch container | Accepted |
+| [0008](0008-snapshots-without-command-arguments.adr) | Saved sessions keep program names, not their arguments | Accepted |

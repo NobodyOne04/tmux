@@ -58,6 +58,48 @@ evil="$tmp/#(touch pwned)"; mkdir "$evil"; name=$(tms "$evil"); sleep 0.5
 is 'no command from a folder name' "$(find "$tmp" "$repo" "$HOME" -maxdepth 1 -name pwned 2>/dev/null)" ''
 is 'folder with a #'       "$name|$(tmux display-message -p -t "=$name:" '#{session_path}')" "_(touch_pwned)|$evil"
 
+# saved sessions: names only, never arguments (ADR 0008)
+fake() { printf '#!/bin/sh\ncat <<"X"\n%s\nX\n' "$1" > "$tmp/ps/ps"; }
+mkdir "$tmp/ps"; fake ''; chmod +x "$tmp/ps/ps"
+saved() { fake "$1"; PATH="$tmp/ps:$PATH" "$repo/scripts/save-command.sh" 42; }
+while IFS='|' read -r args want; do is "saved: $args" "$(saved "   42 S+   $args")" "$want"; done <<'EOF'
+k9s --token hunter2|k9s
+/opt/homebrew/bin/nvim notes.md|nvim
+ssh me@db-1.lan|ssh me@db-1.lan
+ssh -oProxyCommand=hunter2|
+ssh -i key host|
+ssh host;hunter2|
+ssh host$(hunter2)|
+make run-server|make run-server
+make run-server KEY=hunter2|
+uv run app.py --password hunter2|
+less notes.md|
+mytool --password hunter2|
+EOF
+is 'saved: helpers are ignored' "$(saved $'42 S+ btop\n42 S gitstatusd -x\n142 S+ k9s\n421 S+ k9s')" btop
+is 'saved: a pipe'         "$(saved $'42 S+ ssh host\n42 S+ k9s')" ''
+
+# the wrapper, with a stand-in for resurrect that also falls back to the full command line
+r=$tmp/plugins/tmux-resurrect; mkdir -p "$r/scripts" "$r/save_command_strategies" "$tmp/snap"
+cat > "$r/scripts/save.sh" <<'EOF'
+#!/usr/bin/env bash
+s=$(dirname "$0")/../save_command_strategies/$(tmux show-options -gqv @resurrect-save-command-strategy).sh
+dir=$(tmux show-options -gqv @resurrect-dir)
+if [[ -e $s ]]; then echo "filtered $1" > "$dir/snapshot"; else echo hunter2 > "$dir/snapshot"; fi
+EOF
+chmod +x "$r/scripts/save.sh"; chmod 755 "$tmp/snap"
+tmux set-option -g @resurrect-dir "$tmp/snap"
+save() { TMUX_PLUGIN_MANAGER_PATH="$tmp/plugins" "$1/scripts/save-sessions.sh" quiet >/dev/null 2>&1 || true; }
+save "$repo"
+is 'save is filtered'      "$(cat "$tmp/snap/snapshot")" 'filtered quiet'
+is 'snapshots are private' "$(find "$tmp/snap" -maxdepth 1 \( -name snapshot -perm 600 -o -name snap -perm 700 \) | wc -l | tr -d ' ')" 2
+rm "$tmp/snap/snapshot"; mkdir -p "$tmp/broken/scripts"; cp "$repo/scripts/save-sessions.sh" "$tmp/broken/scripts"
+save "$tmp/broken"
+is 'no save without the filter' "$(ls "$tmp/snap")" save-command.sh
+deep=$tmp/$(printf 'd/%.0s' $(seq 20)); mkdir -p "$deep"; cp -R "$tmp/plugins/tmux-resurrect" "$deep"
+TMUX_PLUGIN_MANAGER_PATH="${deep%/}" "$repo/scripts/save-sessions.sh" --setup >/dev/null 2>&1 || true
+is 'not ready when resurrect cannot reach the filter' "$(tmux show-options -gqv @save-filter-ready)" ''
+
 # names with spaces are listed whole, scratch is hidden
 tmux new-session -d -s demo; tmux new-session -d -s 'demo team'; tmux new-session -d -s scratch
 list=$(tms --list | grep '^●' | cut -f2 | sort)

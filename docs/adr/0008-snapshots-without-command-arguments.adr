@@ -1,0 +1,60 @@
+# 0008. Saved sessions keep program names, not their arguments
+
+- Status: Accepted
+- Date: 2026-12-26
+
+Passwords and tokens passed on a command line must not reach disk through tmux-resurrect's
+snapshots. Changes one part of [0004](0004-plugins-tpm-resurrect-without-screen-text.adr): which
+programs come back with their arguments. The rest of 0004 stays.
+
+## Technical details
+- **Problem**: every save (`prefix C-s`, and continuum every 15 minutes) writes the full command
+  line of the program in every pane to `~/.local/share/tmux/resurrect/*.txt`, mode 644
+  with the usual umask, kept for 30 days or more (the newest five always stay).
+  `@resurrect-processes` only filters what is *restarted*, not what is saved, so
+  `mytool --password x` is stored too. Reproduced on a throwaway server: four dummy secrets
+  given as arguments, four in the snapshot.
+- **Decision**: save only what a restart needs, from a fixed list. Everything else is saved as empty.
+
+  | In the pane | Saved | After a reboot |
+  |---|---|---|
+  | `lazygit`, `btop`, `k9s`, `top`, `htop` | the name | restarted, without its options |
+  | `nvim`, `vim`, `vi`, `emacs` | the name | opens empty, in the same folder |
+  | `ssh host`, `ssh user@host`: one word of letters, digits, `.` `_` `-` `@`, not starting with `-` | the same | reconnects |
+  | `ssh` with any option or command | nothing | a shell in the folder |
+  | `make run-server` (exactly) | the same | restarted |
+  | `uv run …`, `go run …` | nothing | a shell in the folder; start it again by hand |
+  | `man`, `less`, `more`, `tail`, `view` | nothing | a shell in the folder (useless without their file) |
+  | anything else, or several programs started from one shell | nothing | a shell in the folder |
+
+  Sessions, windows, panes, layouts and folders come back as before.
+- **How**: `scripts/save-command.sh <pane pid>` reads untruncated `ps -ww` output,
+  matches the parent PID exactly, takes only the program in the foreground (the prompt's helpers run
+  under the same shell), gives up on more than one, and
+  prints the allowed text. resurrect calls it through
+  `@resurrect-save-command-strategy`, for manual and scheduled saves alike, and no plugin file is
+  changed. The option is a file name inside the plugin, so the value is enough `../` to reach
+  `/`, followed by the script's absolute path without `.sh`.
+- **One way to save**: resurrect silently goes back to full command lines when that script is
+  missing. So `scripts/save-sessions.sh` copies the script into the private snapshot folder, points the
+  option at that copy, checks that it runs, and only then calls resurrect's `save.sh`. If any step
+  fails it doesn't save, and says so; if that happens when the config loads, no plugin is loaded. Switching branches in the middle of a save changes nothing. After tpm has
+  loaded, `conf/plugins.conf` points all three entry points at it: `prefix C-s`, the menu's "save
+  sessions now", and `@resurrect-save-script-path`, which continuum uses.
+- **Permissions**: the same wrapper sets `umask 077` and makes `~/.local/share/tmux/resurrect` mode
+  700 before saving (no save if that fails), so a new snapshot is never readable by others.
+  `conf/plugins.conf` sets 700 when the config loads too, which covers the old snapshots at once.
+- **Tests** (`make test`): the allowed list, each secret-bearing form, and a missing script. A full
+  save and restore with the real plugins is run by hand, as CI doesn't install them.
+- **Existing snapshots** are left alone: mode 700 on the folder closes them to other users, but
+  they still hold old command lines. The owner can delete them after the first new save. If tmux
+  restarts before that save, continuum restores the newest old one, arguments included, as it does today.
+- **Not covered**: pane titles and window names are still saved, and a program can put anything
+  there. Deleting the copy by hand in the middle of a save would still bring full command lines back. Screen text stays off (0004).
+
+## Technologies and alternatives
+- Involved: tmux-resurrect's save strategies and hooks, tmux-continuum, POSIX sh, awk.
+- Alternatives: save nothing (no program restarts at all); remove arguments in the
+  `post-save-layout` hook (they are on disk first); mask things that look like secrets (misses
+  unknown formats); names only, without the `ssh` and `make run-server` exceptions (simpler, but no
+  ssh pane comes back); a patched copy of the plugin (ours to maintain); only tighten permissions (still on disk and in backups).

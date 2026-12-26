@@ -31,6 +31,8 @@ so the checked-out branch is the config the next tmux server loads. Keys and fea
   together. Before binding a key, check `conf/keys.conf`, nvim (`~/projects/nvim/CLAUDE.md`) and Ghostty.
   Alt-c/t/p/n are taken from zsh on purpose.
 - Look: one cyan accent `#00e5ff`, transparent backgrounds, rounded popups; reuse the palette in `theme.conf`.
+- Sessions are saved only through `scripts/save-sessions.sh`, and `scripts/save-command.sh` lists what may be kept of a
+  program: never arguments (ADR 0008).
 - Keep `@resurrect-capture-pane-contents` off: screen text would put printed secrets on disk.
 - Changes go through `github-flow` (squash only). After pushing a branch, switch back to `main`; after a
   merge, `git pull` and `make reload` (or prefix r), and remind me to pull on the other machine.
